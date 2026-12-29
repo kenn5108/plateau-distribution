@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Plateau Live · Installation Mac</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f2f6ff;background:#0b1521;font:17px/1.5 system-ui;min-height:100vh;display:grid;place-items:center}main{width:min(94vw,640px);padding:36px 26px}header{font-weight:600;letter-spacing:.13em;color:#69dbce;font-size:13px}h1{font-size:clamp(38px,9vw,67px);letter-spacing:-.06em;line-height:1;margin:24px 0 16px}p,li{color:#bacdde}button{background:#70e1ce;color:#0b2132;padding:16px 21px;border:0;border-radius:10px;font:inherit;font-weight:650;cursor:pointer}button:disabled{opacity:.55;cursor:default}#status{min-height:26px;font-size:15px;color:#88e6d9}section{border-top:1px solid #354b5b;margin-top:28px;padding-top:10px}ol{padding-left:22px}li{margin:10px 0}strong{color:white}small{color:#9db1c4}
+</style><main><header>PLATEAU LIVE &nbsp; / &nbsp; MAC</header><h1>Installer Plateau</h1>
+<p>Mac à puce Apple · macOS 13 ou ultérieur</p>
+<button id="go" disabled>Télécharger pour Mac</button><p id="status" role="status">Vérification du lien…</p>
+<section><strong>Première installation</strong><ol><li>Décompresse <strong>Plateau.zip</strong>, ouvre Plateau et accepte la copie dans Applications.</li><li>Si QLC+ 5.3.1 manque, Plateau propose de le télécharger.</li><li>Dans le menu Plateau, choisis <strong>Ouvrir Nouvion dans QLC+</strong> ou le lancement avec iPad.</li></ol></section>
+<small>Les mises à jour sont vérifiées à l’ouverture. L’installation attend le prochain démarrage avec QLC+ fermé. Cette application privée n’est pas notariée par Apple. macOS peut en bloquer le lancement.</small></main>
+<script>
+const statusLine=document.getElementById('status'),button=document.getElementById('go');
+async function load(key,name){
+ const res=await fetch('./'+name+'?check='+Math.floor(Date.now()/60000),{credentials:'omit',cache:'no-store'});
+ if(!res.ok)throw Error('http');
+ const b=new Uint8Array(await res.arrayBuffer());
+ return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12)));
+}
+async function start(){
+ const id=location.hash.slice(1);
+ if(!/^[A-Za-z0-9_-]{43}$/.test(id)){statusLine.textContent='Utilise le lien complet reçu de la régie.';return}
+ const bytes=Uint8Array.from(atob(id.replace(/_/g,'/').replace(/-/g,'+')+'='),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
+ const meta=JSON.parse(new TextDecoder().decode(await load(key,'latest.bin')));
+ if(!/^v\d+\.\d+\.\d+$/.test(meta.tagName))throw Error('version');
+ statusLine.textContent='Version '+meta.tagName.slice(1)+' disponible';button.disabled=false;
+ button.onclick=async()=>{
+  button.disabled=true;statusLine.textContent='Préparation du téléchargement…';
+  try{
+   const data=await load(key,meta.tagName+'.bin');
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data.slice(64)],{type:'application/zip'}));a.download='Plateau.zip';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+   statusLine.textContent='Téléchargement lancé. Ouvre Plateau.zip sur le Mac.';
+  }catch{statusLine.textContent='Téléchargement impossible. Réessaie dans un instant.'}finally{button.disabled=false}
+ }
+}
+start().catch(()=>statusLine.textContent='Vérifie le lien complet et ta connexion Internet.');
+</script></html>
